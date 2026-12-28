@@ -38,12 +38,11 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => { const m = String(v).trim().match(/^([\d.]+)\s*([kmbt]?)$/i); return m ? m[1] * ({k:1e3,m:1e6,b:1e9,t:1e12}[m[2].toLowerCase()] || 1) : null; };
 const normalOf = p => pets.find(n => n.variant === 'Normal' && n.name.trim().toLowerCase() === p.name.trim().toLowerCase());
-// Golden/Rainbow with no picture (or the same one as Normal) gets the Normal picture, colored
+// Every Golden/Rainbow picture gets colored, unless it is marked #real
 function img(p) {
-  const n = p.variant !== 'Normal' && normalOf(p);
-  const colored = n && (!p.image || p.image === n.image);
-  const src = colored ? n.image : p.image;
-  return src ? `<img class="${colored ? p.variant : ''}" referrerpolicy="no-referrer" src="${esc(src)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
+  const src = p.image || (p.variant !== 'Normal' && normalOf(p)?.image);
+  const color = p.variant !== 'Normal' && !src?.endsWith?.('#real');
+  return src ? `<img class="${color ? p.variant : ''}" referrerpolicy="no-referrer" src="${esc(src)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
 }
 function change(p) {
   const [a, b] = p.history.slice(-2).map(h => num(h.value));
@@ -90,8 +89,9 @@ function open(p) {
     <input name="value" placeholder="Value, e.g. 850M, 3.1B or O/C" required value="${esc(p?.value)}">
     <input name="demand" type="number" min="0" max="10" placeholder="Demand 0-10" required value="${p?.demand ?? ''}">
     <input name="note" placeholder="Why did it change? (optional)">
-    <small>Picture: upload a file or paste a link. For Golden or Rainbow, leave the link empty to color the Normal picture</small><input type="file" accept="image/*" name="file">
-    <input name="image" placeholder="Image link" value="${esc(p?.image)}">
+    <small>Picture: upload a file or paste a link. Golden and Rainbow are colored automatically</small><input type="file" accept="image/*" name="file">
+    <input name="image" placeholder="Image link" value="${esc(p?.image?.replace('#real', ''))}">
+    <label><input type="checkbox" name="real" ${p?.image?.endsWith('#real') ? 'checked' : ''}> This picture is already golden/rainbow (don't color it)</label>
     <button class="main">Save pet</button>${p ? '<button type="button" id="undo">Undo last change</button><button type="button" id="del">Remove pet</button>' : ''}</form>` : '';
   $('dlg').innerHTML = view + edit + '<p><button id="x">Close</button></p>';
   $('dlg').open || $('dlg').showModal();
@@ -108,7 +108,7 @@ function open(p) {
   };
   f.onsubmit = async e => {
     e.preventDefault();
-    const d = Object.fromEntries(new FormData(f)); delete d.file;
+    const d = Object.fromEntries(new FormData(f)); delete d.file; if (d.real && d.image) d.image += '#real'; delete d.real;
     const button = f.querySelector('.main'); button.disabled = true;
     try {
       for (const variant of d.variant === 'All three' ? VARIANTS : [d.variant])

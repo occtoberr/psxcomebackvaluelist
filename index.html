@@ -23,6 +23,7 @@ form{display:grid;gap:8px}svg{width:100%;background:var(--bg);border-radius:10px
 img.Golden{filter:sepia(1) saturate(5) hue-rotate(-5deg)}
 img.Rainbow{animation:rainbow 3s linear infinite}
 @keyframes rainbow{from{filter:sepia(1) saturate(5) hue-rotate(0)}to{filter:sepia(1) saturate(5) hue-rotate(360deg)}}
+dialog img{width:140px;height:140px;object-fit:contain;display:block;margin:0 auto}
 </style></head><body><div class="wrap">
 <header><span id="brand"></span><span><button id="add" hidden>Add pet</button> <button id="admin">Admin</button></span></header>
 <section class="hero"><div><h1 id="title"></h1><small>Compare Normal, Golden and Rainbow Huge pets in one place.</small></div><div id="art"></div></section>
@@ -36,8 +37,14 @@ let pets = [], tab = 'All', pass = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => { const m = String(v).trim().match(/^([\d.]+)\s*([kmbt]?)$/i); return m ? m[1] * ({k:1e3,m:1e6,b:1e9,t:1e12}[m[2].toLowerCase()] || 1) : null; };
-const tint = p => p.variant !== 'Normal' && pets.some(n => n.variant === 'Normal' && n.name === p.name && n.image === p.image) ? p.variant : '';
-const img = p => p.image ? `<img class="${tint(p)}" referrerpolicy="no-referrer" src="${esc(p.image)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
+const normalOf = p => pets.find(n => n.variant === 'Normal' && n.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+// Golden/Rainbow with no picture (or the same one as Normal) gets the Normal picture, colored
+function img(p) {
+  const n = p.variant !== 'Normal' && normalOf(p);
+  const colored = n && (!p.image || p.image === n.image);
+  const src = colored ? n.image : p.image;
+  return src ? `<img class="${colored ? p.variant : ''}" referrerpolicy="no-referrer" src="${esc(src)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
+}
 function change(p) {
   const [a, b] = p.history.slice(-2).map(h => num(h.value));
   if (!a || b == null || a === b) return '';
@@ -83,7 +90,7 @@ function open(p) {
     <input name="value" placeholder="Value, e.g. 850M, 3.1B or O/C" required value="${esc(p?.value)}">
     <input name="demand" type="number" min="0" max="10" placeholder="Demand 0-10" required value="${p?.demand ?? ''}">
     <input name="note" placeholder="Why did it change? (optional)">
-    <small>Picture: upload a file, or paste an image link</small><input type="file" accept="image/*" name="file">
+    <small>Picture: upload a file or paste a link. For Golden or Rainbow, leave the link empty to color the Normal picture</small><input type="file" accept="image/*" name="file">
     <input name="image" placeholder="Image link" value="${esc(p?.image)}">
     <button class="main">Save pet</button>${p ? '<button type="button" id="undo">Undo last change</button><button type="button" id="del">Remove pet</button>' : ''}</form>` : '';
   $('dlg').innerHTML = view + edit + '<p><button id="x">Close</button></p>';

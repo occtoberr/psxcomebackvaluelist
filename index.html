@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sim: Comeback Value list</title>
+<title>PSX Value List</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#100d18;--card:#1a1627;--line:#332b4a;--text:#f3f0ff;--mute:#a49cbc;--acc:#a879f7}
@@ -20,6 +20,9 @@ h1{font-size:clamp(36px,7vw,54px);line-height:1.05;margin:0 0 12px}h1 span{color
 small{color:var(--mute);display:block}.up{color:#5ee2a0}.down{color:#ff7d8d}
 dialog{width:min(520px,94vw);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px}dialog::backdrop{background:#000b}
 form{display:grid;gap:8px}svg{width:100%;background:var(--bg);border-radius:10px}
+img.Golden{filter:sepia(1) saturate(5) hue-rotate(-5deg)}
+img.Rainbow{animation:rainbow 3s linear infinite}
+@keyframes rainbow{from{filter:sepia(1) saturate(5) hue-rotate(0)}to{filter:sepia(1) saturate(5) hue-rotate(360deg)}}
 </style></head><body><div class="wrap">
 <header><span id="brand"></span><span><button id="add" hidden>Add pet</button> <button id="admin">Admin</button></span></header>
 <section class="hero"><div><h1 id="title"></h1><small>Compare Normal, Golden and Rainbow Huge pets in one place.</small></div><div id="art"></div></section>
@@ -27,13 +30,14 @@ form{display:grid;gap:8px}svg{width:100%;background:var(--bg);border-radius:10px
 <div class="bar" id="tabs"></div><p><small id="count">Loading pets…</small></p><main class="grid" id="grid"></main></div>
 <dialog id="dlg"></dialog>
 <script>
-const SITE_NAME = 'Sim: Comeback Value list'; // change this to your site's name
+const SITE_NAME = 'My PSX'; // change this to your site's name
 const VARIANTS = ['Normal','Golden','Rainbow'];
 let pets = [], tab = 'All', pass = '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const num = v => { const m = String(v).trim().match(/^([\d.]+)\s*([kmbt]?)$/i); return m ? m[1] * ({k:1e3,m:1e6,b:1e9,t:1e12}[m[2].toLowerCase()] || 1) : null; };
-const img = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
+const tint = p => p.variant !== 'Normal' && pets.some(n => n.variant === 'Normal' && n.name === p.name && n.image === p.image) ? p.variant : '';
+const img = p => p.image ? `<img class="${tint(p)}" referrerpolicy="no-referrer" src="${esc(p.image)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
 function change(p) {
   const [a, b] = p.history.slice(-2).map(h => num(h.value));
   if (!a || b == null || a === b) return '';

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sim: Comeback Value list</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#100d18;--card:#1a1627;--line:#332b4a;--text:#f3f0ff;--mute:#a49cbc;--acc:#a879f7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Outfit,system-ui,sans-serif}
+.wrap{max-width:900px;margin:auto;padding:0 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-weight:800;font-size:20px}
+button,input,select{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 13px}
+button{cursor:pointer}button.on,.main{background:var(--acc);color:#140c24;border-color:var(--acc);font-weight:600}
+.hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;padding:36px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#201735,#3b2466)}
+h1{font-size:clamp(36px,7vw,54px);line-height:1.05;margin:0 0 12px}h1 span{color:var(--acc);display:block}
+.hero img{width:110px;margin-left:-14px;transform:rotate(-9deg)}.hero img:nth-child(2){width:140px;transform:none;position:relative}.hero img:nth-child(3){transform:rotate(9deg)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}#q{flex:1;min-width:200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.card{text-align:left;padding:12px;border-radius:12px}.card:hover{border-color:var(--acc)}
+.card img,.ph{width:96px;height:96px;object-fit:contain;display:block;margin:8px auto}
+.stats{display:flex;gap:6px;margin-top:8px}.stats div{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px}
+small{color:var(--mute);display:block}.up{color:#5ee2a0}.down{color:#ff7d8d}
+dialog{width:min(520px,94vw);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px}dialog::backdrop{background:#000b}
+form{display:grid;gap:8px}svg{width:100%;background:var(--bg);border-radius:10px}
+</style></head><body><div class="wrap">
+<header><span id="brand"></span><span><button id="add" hidden>Add pet</button> <button id="admin">Admin</button></span></header>
+<section class="hero"><div><h1 id="title"></h1><small>Compare Normal, Golden and Rainbow Huge pets in one place.</small></div><div id="art"></div></section>
+<div class="bar"><input id="q" placeholder="Search pets by name"><select id="sort"><option value="">Catalog order</option><option value="value">Highest value</option><option value="demand">Highest demand</option></select></div>
+<div class="bar" id="tabs"></div><p><small id="count">Loading pets…</small></p><main class="grid" id="grid"></main></div>
+<dialog id="dlg"></dialog>
+<script>
+const SITE_NAME = 'Sim: Comeback Value list'; // change this to your site's name
+const VARIANTS = ['Normal','Golden','Rainbow'];
+let pets = [], tab = 'All', pass = '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const num = v => { const m = String(v).trim().match(/^([\d.]+)\s*([kmbt]?)$/i); return m ? m[1] * ({k:1e3,m:1e6,b:1e9,t:1e12}[m[2].toLowerCase()] || 1) : null; };
+const img = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}">` : '<div class="ph"></div>';
+function change(p) {
+  const [a, b] = p.history.slice(-2).map(h => num(h.value));
+  if (!a || b == null || a === b) return '';
+  return `<span class="${b > a ? 'up' : 'down'}">${b > a ? '▲' : '▼'} ${Math.abs((b - a) / a * 100).toFixed(1)}%</span>`;
+}
+function draw() {
+  const q = $('q').value.toLowerCase(), s = $('sort').value;
+  const list = pets.filter(p => (tab === 'All' || p.variant === tab) && p.name.toLowerCase().includes(q));
+  if (s) list.sort((a, b) => (s === 'value' ? (num(b.value) || 0) - (num(a.value) || 0) : b.demand - a.demand));
+  $('tabs').innerHTML = ['All', ...VARIANTS].map(v => `<button data-tab="${v}" class="${v === tab ? 'on' : ''}">${v}</button>`).join('');
+  $('count').textContent = list.length ? list.length + ' entries shown' : 'No pets to show yet.';
+  $('grid').innerHTML = list.map(p => `<button class="card" data-id="${p.id}"><small>${p.variant}</small>${img(p)}<b>${esc(p.name)}</b>
+    <div class="stats"><div><small>Value</small>💎 ${esc(p.value)} ${change(p)}</div><div><small>Demand</small>${p.demand}/10</div></div></button>`).join('');
+  $('art').innerHTML = pets.filter(p => p.image).slice(0, 3).map(img).join('');
+}
+async function load() {
+  try {
+    const r = await fetch('/api/pets'), j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    pets = j; draw();
+  } catch (e) { $('count').textContent = 'Could not load pets: ' + e.message; }
+}
+async function send(body) {
+  const r = await fetch('/api/pets', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin': pass }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { alert(j.error); throw new Error(j.error); }
+}
+function chart(title, points) {
+  if (!points.length) return `<p>${title}<small>No number values yet.</small></p>`;
+  const ys = points.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys);
+  const xy = points.map((p, i) => [points.length > 1 ? 15 + i * 470 / (points.length - 1) : 250, hi > lo ? 105 - (p.y - lo) / (hi - lo) * 90 : 60]);
+  return `<p>${title}</p><svg viewBox="0 0 500 120"><polyline fill="none" stroke="#a879f7" stroke-width="3" points="${xy.join(' ')}"/>${xy.map((c, i) => `<circle cx="${c[0]}" cy="${c[1]}" r="5" fill="#f3f0ff"><title>${esc(points[i].label)}</title></circle>`).join('')}</svg>`;
+}
+const day = t => new Date(t).toLocaleDateString();
+function open(p) {
+  const h = p ? p.history : [];
+  const view = p ? `${img(p)}<h2>${p.variant} ${esc(p.name)}</h2>
+    ${chart('Value over time', h.filter(x => num(x.value) != null).map(x => ({ y: num(x.value), label: day(x.t) + ': ' + x.value })))}
+    ${chart('Demand over time', h.map(x => ({ y: x.demand, label: day(x.t) + ': ' + x.demand + '/10' })))}
+    ${[...h].reverse().map(x => `<small>${day(x.t)}: 💎 ${esc(x.value)}, demand ${x.demand}/10 ${esc(x.note)}</small>`).join('')}` : '<h2>Add pet</h2>';
+  const edit = pass ? `<form id="f"><input name="name" placeholder="Pet name" required value="${esc(p?.name)}">
+    <select name="variant">${(p ? VARIANTS : [...VARIANTS, 'All three']).map(v => `<option ${p?.variant === v ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <input name="value" placeholder="Value, e.g. 850M, 3.1B or O/C" required value="${esc(p?.value)}">
+    <input name="demand" type="number" min="0" max="10" placeholder="Demand 0-10" required value="${p?.demand ?? ''}">
+    <input name="note" placeholder="Why did it change? (optional)">
+    <small>Picture: upload a file, or paste an image link</small><input type="file" accept="image/*" name="file">
+    <input name="image" placeholder="Image link" value="${esc(p?.image)}">
+    <button class="main">Save pet</button>${p ? '<button type="button" id="undo">Undo last change</button><button type="button" id="del">Remove pet</button>' : ''}</form>` : '';
+  $('dlg').innerHTML = view + edit + '<p><button id="x">Close</button></p>';
+  $('dlg').open || $('dlg').showModal();
+  $('x').onclick = () => $('dlg').close();
+  if (!pass) return;
+  const f = $('f');
+  const done = async () => { $('dlg').close(); await load(); };
+  f.elements.file.onchange = async e => {
+    const bmp = await createImageBitmap(e.target.files[0]), c = document.createElement('canvas');
+    const k = 160 / Math.max(bmp.width, bmp.height);
+    c.width = bmp.width * k; c.height = bmp.height * k;
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    f.elements.image.value = c.toDataURL('image/webp', 0.85);
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f)); delete d.file;
+    const button = f.querySelector('.main'); button.disabled = true;
+    try {
+      for (const variant of d.variant === 'All three' ? VARIANTS : [d.variant])
+        await send({ action: 'save', note: d.note, pet: { ...d, variant, id: p?.id } });
+      await done();
+    } catch { button.disabled = false; }
+  };
+  if (p) {
+    $('del').onclick = async () => { if (confirm('Remove this pet?')) { await send({ action: 'delete', id: p.id }); done(); } };
+    $('undo').onclick = async () => { await send({ action: 'undo', id: p.id }); done(); };
+  }
+}
+$('brand').textContent = SITE_NAME + ' X';
+$('title').innerHTML = esc(SITE_NAME) + ' X<span>Value List</span>';
+$('q').oninput = $('sort').onchange = draw;
+$('tabs').onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; draw(); } };
+$('grid').onclick = e => { const c = e.target.closest('.card'); if (c) open(pets.find(p => p.id === c.dataset.id)); };
+$('add').onclick = () => open();
+$('admin').onclick = async () => {
+  if (pass) { pass = ''; } else {
+    pass = prompt('Admin password') || '';
+    if (!pass) return;
+    try { await send({ action: 'login' }); } catch { pass = ''; }
+  }
+  $('add').hidden = !pass; $('admin').textContent = pass ? 'Log out' : 'Admin';
+};
+load();
+</script></body></html>
